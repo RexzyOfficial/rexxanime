@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AnimeKu</title>
   <style>
-    :root { --bg: #0f1117; --card: #1a1d27; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --green: #22c55e; --border: #262a38; }
+    :root { --bg: #0f1117; --card: #1a1d27; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --green: #22c55e; --amber: #f59e0b; --border: #262a38; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 48px; }
     header { position: sticky; top: 0; z-index: 10; background: rgba(15,17,23,0.95); backdrop-filter: blur(8px); padding: 12px 16px; border-bottom: 1px solid var(--border); }
@@ -37,9 +37,13 @@
     .ep-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .ep-item { padding: 12px; background: var(--card); border-radius: 8px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
     .ep-item.watched { border-left: 3px solid var(--green); }
-    .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #14532d; color: #86efac; margin-left: 6px; }
-    .watch-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; margin: 12px 0; }
-    .watch-card .btn-play { padding: 12px 24px; font-size: 1rem; margin: 14px 0 6px; width: 100%; max-width: 320px; }
+    .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #14532d; color: #86efac; margin-left: 6px; display: inline-block; }
+    .badge.time { background: #451a03; color: #fcd34d; }
+    .watch-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; text-align: center; margin: 12px 0; }
+    .watch-card .btn-play { padding: 12px 24px; font-size: 1rem; margin: 12px 0; width: 100%; max-width: 320px; }
+    .prog-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .prog-row { display: flex; gap: 6px; width: 100%; max-width: 320px; }
+    .prog-row input { text-align: center; background: var(--bg); }
     .ep-nav { display: flex; justify-content: space-between; gap: 10px; margin: 12px 0 18px; }
     .ep-nav button { flex: 1; }
     .dl-group { background: var(--card); padding: 12px; border-radius: 8px; margin-top: 10px; border: 1px solid var(--border); }
@@ -48,6 +52,12 @@
     .history-item { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; align-items: center; }
     .history-item img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     .status { text-align: center; padding: 40px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; width: 100%; max-width: 340px; text-align: center; }
+    .modal h3 { margin-bottom: 8px; }
+    .modal p { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin-bottom: 16px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
   </style>
 </head>
 <body>
@@ -63,12 +73,25 @@
 
   <main id="app"><div class="status">Memuat data...</div></main>
 
+  <div id="resume-modal" class="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <h3>Lanjutkan Menonton?</h3>
+      <p id="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="btn-resume">▶ Lanjut dari Posisi Terakhir</button>
+        <button id="btn-restart" class="secondary">↺ Mulai dari Awal (00:00)</button>
+        <button class="secondary" onclick="closeModal()">Batal</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const app = document.getElementById("app");
     let homeData = null;
     let activeTab = "ongoing";
     let currentAnime = null;
     let currentEpisodes = [];
+    let currentStreamUrl = "";
 
     const esc = (s = "") => String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     const cleanSlug = (ep = "") => ep.replace(/^https?:\/\/[^/]+\/(anime|episode)\//, "").replace(/\/+$/, "");
@@ -110,6 +133,55 @@
       store.set("animeku_history", hist.slice(0, 40));
     }
 
+    function getProgress(epSlug) {
+      return store.get("animeku_progress", {})[epSlug] || "";
+    }
+
+    function setProgress(epSlug, val) {
+      const prog = store.get("animeku_progress", {});
+      if (val && val !== "00:00") prog[epSlug] = val;
+      else delete prog[epSlug];
+      store.set("animeku_progress", prog);
+    }
+
+    function saveProgressInput(epSlug) {
+      const input = document.getElementById("prog-input");
+      const msg = document.getElementById("prog-msg");
+      if (!input) return;
+      const val = input.value.trim();
+      setProgress(epSlug, val);
+      if (msg) {
+        msg.textContent = val && val !== "00:00" ? `Tersimpan di ${val}` : "Durasi di-reset";
+        setTimeout(() => { if (msg) msg.textContent = ""; }, 2000);
+      }
+    }
+
+    function closeModal() {
+      document.getElementById("resume-modal").classList.remove("open");
+    }
+
+    function onWatchClick(epSlug) {
+      const savedTime = getProgress(epSlug);
+      if (!savedTime) {
+        window.open(currentStreamUrl, "_blank", "noopener");
+        return;
+      }
+      document.getElementById("modal-desc").innerHTML = `Terakhir ditonton sampai menit <strong>${esc(savedTime)}</strong>. Mau lanjut dari sini atau mulai ulang dari awal?`;
+      document.getElementById("btn-resume").textContent = `▶ Lanjut dari ${savedTime}`;
+      document.getElementById("btn-resume").onclick = () => {
+        closeModal();
+        window.open(currentStreamUrl, "_blank", "noopener");
+      };
+      document.getElementById("btn-restart").onclick = () => {
+        setProgress(epSlug, "");
+        const input = document.getElementById("prog-input");
+        if (input) input.value = "";
+        closeModal();
+        window.open(currentStreamUrl, "_blank", "noopener");
+      };
+      document.getElementById("resume-modal").classList.add("open");
+    }
+
     async function fetchJson(url) {
       app.innerHTML = '<div class="status">Memuat...</div>';
       for (let i = 0; i < 2; i++) {
@@ -129,11 +201,8 @@
 
     function goHome() {
       activeTab = "ongoing";
-      if (location.hash && location.hash !== "#home") {
-        location.hash = "home";
-      } else {
-        loadHome();
-      }
+      if (location.hash && location.hash !== "#home") location.hash = "home";
+      else loadHome();
     }
 
     function doSearch(e) {
@@ -142,28 +211,18 @@
       if (q) location.hash = "search=" + encodeURIComponent(q);
     }
 
-    function goAnime(slug) {
-      location.hash = "anime=" + encodeURIComponent(slug);
-    }
-
-    function goEpisode(epSlug, animeSlug) {
-      location.hash = "episode=" + encodeURIComponent(epSlug) + "&anime=" + encodeURIComponent(animeSlug);
-    }
+    function goAnime(slug) { location.hash = "anime=" + encodeURIComponent(slug); }
+    function goEpisode(epSlug, animeSlug) { location.hash = "episode=" + encodeURIComponent(epSlug) + "&anime=" + encodeURIComponent(animeSlug); }
 
     async function handleRoute() {
       const hash = location.hash.slice(1);
-      if (!hash || hash === "home") {
-        await loadHome();
-      } else if (hash.startsWith("search=")) {
-        await loadSearch(decodeURIComponent(hash.slice(7)));
-      } else if (hash.startsWith("anime=")) {
-        await loadAnime(decodeURIComponent(hash.slice(6)));
-      } else if (hash.startsWith("episode=")) {
+      if (!hash || hash === "home") await loadHome();
+      else if (hash.startsWith("search=")) await loadSearch(decodeURIComponent(hash.slice(7)));
+      else if (hash.startsWith("anime=")) await loadAnime(decodeURIComponent(hash.slice(6)));
+      else if (hash.startsWith("episode=")) {
         const params = new URLSearchParams(hash);
         await loadEpisode(params.get("episode"), params.get("anime"));
-      } else {
-        await loadHome();
-      }
+      } else await loadHome();
     }
 
     async function loadHome() {
@@ -195,18 +254,21 @@
 
       if (activeTab === "history") {
         const hist = store.get("animeku_history", []);
+        const prog = store.get("animeku_progress", {});
         app.innerHTML = tabsHtml + (hist.length
-          ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button class="secondary" onclick="localStorage.removeItem('animeku_history');localStorage.removeItem('animeku_watched_eps');renderHome()">Hapus Riwayat</button></div>
-             <div class="ep-list">${hist.map(h => `
+          ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button class="secondary" onclick="localStorage.removeItem('animeku_history');localStorage.removeItem('animeku_watched_eps');localStorage.removeItem('animeku_progress');renderHome()">Hapus Riwayat</button></div>
+             <div class="ep-list">${hist.map(h => {
+               const t = prog[h.epSlug];
+               return `
                <div class="history-item" onclick="goAnime('${esc(h.animeSlug)}')">
                  <img src="${esc(h.thumb)}" alt="" />
                  <div>
                    <div style="font-weight:600;font-size:0.9rem;">${esc(h.animeTitle)}</div>
-                   <div style="font-size:0.8rem;color:#93c5fd;margin-top:4px;">Terakhir: ${esc(h.epTitle)}</div>
+                   <div style="font-size:0.8rem;color:#93c5fd;margin-top:4px;">Terakhir: ${esc(h.epTitle)}${t ? `<span class="badge time">⏱ ${esc(t)}</span>` : ""}</div>
                    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${esc(h.time)}</div>
                  </div>
-               </div>
-             `).join("")}</div>`
+               </div>`;
+             }).join("")}</div>`
           : '<div class="status">Belum ada riwayat tontonan.</div>');
         return;
       }
@@ -252,6 +314,7 @@
         currentEpisodes = (d.episode_list || []).map(ep => ({ ...ep, slug: cleanSlug(ep.endpoint) }));
         currentAnime = { slug, title: d.judul || d.title, thumb: d.thumb, meta: `${d.status || ""} • ★ ${d.skor || "-"}` };
         const watched = store.get("animeku_watched_eps", {});
+        const prog = store.get("animeku_progress", {});
         const saved = isBookmarked(slug);
 
         app.innerHTML = `
@@ -273,12 +336,18 @@
           <p class="synopsis">${esc(d.synopsis || "Tidak ada sinopsis.")}</p>
           <h3>Daftar Episode</h3>
           <div class="ep-list">
-            ${currentEpisodes.map(ep => `
+            ${currentEpisodes.map(ep => {
+              const t = prog[ep.slug];
+              return `
               <div class="ep-item ${watched[ep.slug] ? "watched" : ""}" onclick="goEpisode('${esc(ep.slug)}', '${esc(slug)}')">
-                <span>${esc(ep.title)}${watched[ep.slug] ? '<span class="badge">✓ Ditonton</span>' : ""}</span>
+                <span>
+                  ${esc(ep.title)}
+                  ${watched[ep.slug] ? '<span class="badge">✓ Ditonton</span>' : ""}
+                  ${t ? `<span class="badge time">⏱ ${esc(t)}</span>` : ""}
+                </span>
                 <span style="font-size:0.75rem;color:var(--muted);white-space:nowrap;">${esc(ep.date)}</span>
-              </div>
-            `).join("")}
+              </div>`;
+            }).join("")}
           </div>
         `;
         window.scrollTo(0, 0);
@@ -291,6 +360,7 @@
       try {
         const data = await fetchJson("/api/episode/" + encodeURIComponent(epSlug));
         const ep = data.episode_detail;
+        currentStreamUrl = ep.stream_link;
 
         if (currentAnime && currentAnime.slug === animeSlug) {
           saveHistory(animeSlug, currentAnime.title, currentAnime.thumb, epSlug, ep.title);
@@ -299,13 +369,23 @@
         const idx = currentEpisodes.findIndex(e => e.slug === epSlug);
         const prevEp = idx >= 0 && idx + 1 < currentEpisodes.length ? currentEpisodes[idx + 1] : null;
         const nextEp = idx > 0 ? currentEpisodes[idx - 1] : null;
+        const savedTime = getProgress(epSlug);
 
         app.innerHTML = `
           <button class="secondary" onclick="goAnime('${esc(animeSlug)}')" style="margin-bottom:14px;">← Daftar Episode</button>
           <h3>${esc(ep.title)}</h3>
           <div class="watch-card">
-            <div style="font-size:0.9rem;color:var(--muted);">Player video dibuka di tab baru agar bebas dari blokir iframe & bisa diputar layar penuh.</div>
-            <a class="btn btn-play" href="${esc(ep.stream_link)}" target="_blank" rel="noopener">▶ Tonton Sekarang</a>
+            <div style="font-size:0.85rem;color:var(--muted);">Player video dibuka di tab baru agar bebas dari blokir iframe & bisa layar penuh.</div>
+            <button class="btn btn-play" onclick="onWatchClick('${esc(epSlug)}')">▶ Tonton Sekarang</button>
+            <div class="prog-box">
+              <div style="font-size:0.8rem;color:var(--muted);">Catat menit terakhir (MM:SS)</div>
+              <div class="prog-row">
+                <input id="prog-input" type="text" placeholder="cth: 14:30" value="${esc(savedTime)}" />
+                <button onclick="saveProgressInput('${esc(epSlug)}')">Simpan</button>
+                <button class="secondary" onclick="document.getElementById('prog-input').value='';saveProgressInput('${esc(epSlug)}')">Reset</button>
+              </div>
+              <div id="prog-msg" style="font-size:0.75rem;color:#86efac;min-height:16px;"></div>
+            </div>
           </div>
           <div class="ep-nav">
             <button class="secondary" ${prevEp ? `onclick="goEpisode('${esc(prevEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>← Ep Sebelumnya</button>
