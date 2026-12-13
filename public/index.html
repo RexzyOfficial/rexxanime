@@ -47,13 +47,13 @@
     .dl-links a { text-decoration: none; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background: var(--border); color: #93c5fd; }
     .history-item { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; align-items: center; }
     .history-item img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
-    .status { text-align: center; padding: 40px 16px; color: var(--muted); }
+    .status { text-align: center; padding: 40px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
   </style>
 </head>
 <body>
   <header>
     <div class="nav-row">
-      <div class="logo" onclick="activeTab='ongoing';loadHome()">AnimeKu</div>
+      <div class="logo" onclick="goHome()">AnimeKu</div>
       <form class="search" onsubmit="doSearch(event)">
         <input id="q" type="text" placeholder="Cari anime..." required />
         <button type="submit">Cari</button>
@@ -78,6 +78,10 @@
       set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
     };
 
+    function showError(msg) {
+      app.innerHTML = `<div class="status"><div>${esc(msg)}</div><button onclick="handleRoute()">Coba Lagi</button></div>`;
+    }
+
     function isBookmarked(slug) {
       return store.get("animeku_bookmarks", []).some(b => b.slug === slug);
     }
@@ -85,11 +89,9 @@
     function toggleBookmark() {
       if (!currentAnime) return;
       let list = store.get("animeku_bookmarks", []);
-      if (isBookmarked(currentAnime.slug)) {
-        list = list.filter(b => b.slug !== currentAnime.slug);
-      } else {
-        list.unshift(currentAnime);
-      }
+      list = isBookmarked(currentAnime.slug)
+        ? list.filter(b => b.slug !== currentAnime.slug)
+        : [currentAnime, ...list];
       store.set("animeku_bookmarks", list);
       const btn = document.getElementById("bm-btn");
       if (btn) {
@@ -103,7 +105,6 @@
       const watched = store.get("animeku_watched_eps", {});
       watched[epSlug] = true;
       store.set("animeku_watched_eps", watched);
-
       let hist = store.get("animeku_history", []).filter(h => h.animeSlug !== animeSlug);
       hist.unshift({ animeSlug, animeTitle, thumb, epSlug, epTitle, time: new Date().toLocaleDateString("id-ID") });
       store.set("animeku_history", hist.slice(0, 40));
@@ -112,9 +113,56 @@
     async function fetchJson(url) {
       app.innerHTML = '<div class="status">Memuat...</div>';
       for (let i = 0; i < 2; i++) {
-        const res = await fetch(url, { cache: "no-store" });
-        if (res.ok) return res.json();
-        if (res.status !== 500 || i === 1) throw new Error("Gagal mengambil data (" + res.status + ")");
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        try {
+          const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+          clearTimeout(timer);
+          if (res.ok) return await res.json();
+          if (res.status !== 500 || i === 1) throw new Error("Gagal mengambil data (" + res.status + ")");
+        } catch (err) {
+          clearTimeout(timer);
+          if (i === 1) throw err.name === "AbortError" ? new Error("Koneksi lambat / timeout") : err;
+        }
+      }
+    }
+
+    function goHome() {
+      activeTab = "ongoing";
+      if (location.hash && location.hash !== "#home") {
+        location.hash = "home";
+      } else {
+        loadHome();
+      }
+    }
+
+    function doSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById("q").value.trim();
+      if (q) location.hash = "search=" + encodeURIComponent(q);
+    }
+
+    function goAnime(slug) {
+      location.hash = "anime=" + encodeURIComponent(slug);
+    }
+
+    function goEpisode(epSlug, animeSlug) {
+      location.hash = "episode=" + encodeURIComponent(epSlug) + "&anime=" + encodeURIComponent(animeSlug);
+    }
+
+    async function handleRoute() {
+      const hash = location.hash.slice(1);
+      if (!hash || hash === "home") {
+        await loadHome();
+      } else if (hash.startsWith("search=")) {
+        await loadSearch(decodeURIComponent(hash.slice(7)));
+      } else if (hash.startsWith("anime=")) {
+        await loadAnime(decodeURIComponent(hash.slice(6)));
+      } else if (hash.startsWith("episode=")) {
+        const params = new URLSearchParams(hash);
+        await loadEpisode(params.get("episode"), params.get("anime"));
+      } else {
+        await loadHome();
       }
     }
 
@@ -123,7 +171,7 @@
         if (!homeData) homeData = await fetchJson("/api/home");
         renderHome();
       } catch (e) {
-        app.innerHTML = `<div class="status">${esc(e.message)}</div>`;
+        showError(e.message);
       }
     }
 
@@ -150,7 +198,7 @@
         app.innerHTML = tabsHtml + (hist.length
           ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button class="secondary" onclick="localStorage.removeItem('animeku_history');localStorage.removeItem('animeku_watched_eps');renderHome()">Hapus Riwayat</button></div>
              <div class="ep-list">${hist.map(h => `
-               <div class="history-item" onclick="loadAnime('${esc(h.animeSlug)}')">
+               <div class="history-item" onclick="goAnime('${esc(h.animeSlug)}')">
                  <img src="${esc(h.thumb)}" alt="" />
                  <div>
                    <div style="font-weight:600;font-size:0.9rem;">${esc(h.animeTitle)}</div>
@@ -170,7 +218,7 @@
     function cardHtml(a, meta) {
       const slug = cleanSlug(a.endpoint);
       return `
-        <div class="card" onclick="loadAnime('${esc(slug)}')">
+        <div class="card" onclick="goAnime('${esc(slug)}')">
           <img src="${esc(a.thumb)}" loading="lazy" alt="${esc(a.title)}" />
           <div class="card-body">
             <div class="card-title">${esc(a.title)}</div>
@@ -180,22 +228,20 @@
       `;
     }
 
-    async function doSearch(e) {
-      e.preventDefault();
-      const q = document.getElementById("q").value.trim();
-      if (!q) return;
+    async function loadSearch(q) {
       try {
+        document.getElementById("q").value = q;
         const data = await fetchJson("/api/search/" + encodeURIComponent(q));
         const list = data.search_results || [];
         app.innerHTML = `
           <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
             <h3>Hasil: "${esc(q)}"</h3>
-            <button class="secondary" onclick="renderHome()">Kembali</button>
+            <button class="secondary" onclick="goHome()">Kembali</button>
           </div>
           ${list.length ? `<div class="grid">${list.map(a => cardHtml(a, (a.status || "") + (a.rating ? " • ★ " + a.rating : ""))).join("")}</div>` : '<div class="status">Tidak ditemukan.</div>'}
         `;
       } catch (err) {
-        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+        showError(err.message);
       }
     }
 
@@ -209,7 +255,7 @@
         const saved = isBookmarked(slug);
 
         app.innerHTML = `
-          <button class="secondary" onclick="loadHome()" style="margin-bottom:14px;">← Beranda</button>
+          <button class="secondary" onclick="history.back()" style="margin-bottom:14px;">← Kembali</button>
           <div class="detail-box">
             <img src="${esc(d.thumb)}" alt="${esc(d.title)}" />
             <div>
@@ -228,7 +274,7 @@
           <h3>Daftar Episode</h3>
           <div class="ep-list">
             ${currentEpisodes.map(ep => `
-              <div class="ep-item ${watched[ep.slug] ? "watched" : ""}" onclick="loadEpisode('${esc(ep.slug)}', '${esc(slug)}')">
+              <div class="ep-item ${watched[ep.slug] ? "watched" : ""}" onclick="goEpisode('${esc(ep.slug)}', '${esc(slug)}')">
                 <span>${esc(ep.title)}${watched[ep.slug] ? '<span class="badge">✓ Ditonton</span>' : ""}</span>
                 <span style="font-size:0.75rem;color:var(--muted);white-space:nowrap;">${esc(ep.date)}</span>
               </div>
@@ -237,7 +283,7 @@
         `;
         window.scrollTo(0, 0);
       } catch (err) {
-        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+        showError(err.message);
       }
     }
 
@@ -255,15 +301,15 @@
         const nextEp = idx > 0 ? currentEpisodes[idx - 1] : null;
 
         app.innerHTML = `
-          <button class="secondary" onclick="loadAnime('${esc(animeSlug)}')" style="margin-bottom:14px;">← Daftar Episode</button>
+          <button class="secondary" onclick="goAnime('${esc(animeSlug)}')" style="margin-bottom:14px;">← Daftar Episode</button>
           <h3>${esc(ep.title)}</h3>
           <div class="watch-card">
             <div style="font-size:0.9rem;color:var(--muted);">Player video dibuka di tab baru agar bebas dari blokir iframe & bisa diputar layar penuh.</div>
             <a class="btn btn-play" href="${esc(ep.stream_link)}" target="_blank" rel="noopener">▶ Tonton Sekarang</a>
           </div>
           <div class="ep-nav">
-            <button class="secondary" ${prevEp ? `onclick="loadEpisode('${esc(prevEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>← Ep Sebelumnya</button>
-            <button class="secondary" ${nextEp ? `onclick="loadEpisode('${esc(nextEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>Ep Berikutnya →</button>
+            <button class="secondary" ${prevEp ? `onclick="goEpisode('${esc(prevEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>← Ep Sebelumnya</button>
+            <button class="secondary" ${nextEp ? `onclick="goEpisode('${esc(nextEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>Ep Berikutnya →</button>
           </div>
           <h4>Link Download</h4>
           ${(ep.downloads || []).map(dl => `
@@ -277,11 +323,12 @@
         `;
         window.scrollTo(0, 0);
       } catch (err) {
-        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+        showError(err.message);
       }
     }
 
-    loadHome();
+    window.addEventListener("hashchange", handleRoute);
+    handleRoute();
   </script>
 </body>
 </html>
