@@ -2,7 +2,12 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
-axios.defaults.headers.common["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+Object.assign(axios.defaults.headers.common, {
+  "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+  "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+  "Upgrade-Insecure-Requests": "1"
+});
 const cheerio = require("cheerio");
 const apicache = require("apicache");
 
@@ -19,7 +24,7 @@ const BASE_URL = "https://otakudesu.blog";
 // Home (Ongoing & Completed)
 app.get("/api/home", cache("5 minutes"), async (req, res) => {
     try {
-        const response = await axios.get(BASE_URL);
+        const response = await axios.get(`${BASE_URL}/`);
         const $ = cheerio.load(response.data);
 
         const ongoing = [];
