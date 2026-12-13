@@ -21,10 +21,19 @@ app.use(express.json());
 
 const BASE_URL = "https://otakudesu.blog";
 
+const fetchHtml = (url) => {
+  if (process.env.SCRAPER_KEY) {
+    return axios.get("https://api.scraperapi.com", {
+      params: { api_key: process.env.SCRAPER_KEY, url }
+    });
+  }
+  return axios.get(url);
+};
+
 // Home (Ongoing & Completed)
 app.get("/api/home", cache("5 minutes"), async (req, res) => {
     try {
-        const response = await axios.get(`${BASE_URL}/`);
+        const response = await fetchHtml(`${BASE_URL}/`);
         const $ = cheerio.load(response.data);
 
         const ongoing = [];
@@ -67,7 +76,7 @@ app.get("/api/home", cache("5 minutes"), async (req, res) => {
 app.get("/api/search/:query", cache("5 minutes"), async (req, res) => {
     try {
         const query = req.params.query;
-        const response = await axios.get(`${BASE_URL}/?s=${query}&post_type=anime`);
+        const response = await fetchHtml(`${BASE_URL}/?s=${query}&post_type=anime`);
         const $ = cheerio.load(response.data);
 
         const results = [];
@@ -102,7 +111,7 @@ app.get("/api/search/:query", cache("5 minutes"), async (req, res) => {
 app.get("/api/anime/:endpoint", cache("5 minutes"), async (req, res) => {
     try {
         const endpoint = req.params.endpoint;
-        const response = await axios.get(`${BASE_URL}/anime/${endpoint}`);
+        const response = await fetchHtml(`${BASE_URL}/anime/${endpoint}`);
         const $ = cheerio.load(response.data);
 
         const title = $(".jdlrx > h1").text().trim();
@@ -148,7 +157,7 @@ app.get("/api/anime/:endpoint", cache("5 minutes"), async (req, res) => {
 app.get("/api/episode/:endpoint", cache("10 minutes"), async (req, res) => {
     try {
         const endpoint = req.params.endpoint;
-        const response = await axios.get(`${BASE_URL}/episode/${endpoint}`);
+        const response = await fetchHtml(`${BASE_URL}/episode/${endpoint}`);
         const $ = cheerio.load(response.data);
 
         const title = $(".venutama h1").text().trim();
