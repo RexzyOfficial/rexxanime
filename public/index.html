@@ -111,9 +111,11 @@
 
     async function fetchJson(url) {
       app.innerHTML = '<div class="status">Memuat...</div>';
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Gagal mengambil data (" + res.status + ")");
-      return res.json();
+      for (let i = 0; i < 2; i++) {
+        const res = await fetch(url);
+        if (res.ok) return res.json();
+        if (res.status !== 500 || i === 1) throw new Error("Gagal mengambil data (" + res.status + ")");
+      }
     }
 
     async function loadHome() {

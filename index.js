@@ -21,13 +21,20 @@ app.use(express.json());
 
 const BASE_URL = "https://otakudesu.blog";
 
-const fetchHtml = (url) => {
-  if (process.env.SCRAPER_KEY) {
-    return axios.get("https://api.scraperapi.com", {
-      params: { api_key: process.env.SCRAPER_KEY, url }
-    });
+const fetchHtml = async (url, retries = 2) => {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      if (process.env.SCRAPER_KEY) {
+        return await axios.get("https://api.scraperapi.com", {
+          params: { api_key: process.env.SCRAPER_KEY, url },
+          timeout: 15000
+        });
+      }
+      return await axios.get(url, { timeout: 15000 });
+    } catch (err) {
+      if (i === retries) throw err;
+    }
   }
-  return axios.get(url);
 };
 
 // Home (Ongoing & Completed)
