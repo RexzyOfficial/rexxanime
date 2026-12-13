@@ -21,16 +21,16 @@ app.use(express.json());
 
 const BASE_URL = "https://otakudesu.blog";
 
-const fetchHtml = async (url, retries = 1) => {
+const fetchHtml = async (url, retries = 0) => {
   for (let i = 0; i <= retries; i++) {
     try {
       if (process.env.SCRAPER_KEY) {
         return await axios.get("https://api.scraperapi.com", {
           params: { api_key: process.env.SCRAPER_KEY, url },
-          timeout: 8000
+          timeout: 25000
         });
       }
-      return await axios.get(url, { timeout: 8000 });
+      return await axios.get(url, { timeout: 25000 });
     } catch (err) {
       if (i === retries) throw err;
     }
