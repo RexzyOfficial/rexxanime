@@ -13,7 +13,7 @@ const apicache = require("apicache");
 
 const app = express();
 app.use(express.static(path.join(__dirname, "public")));
-let cache = apicache.middleware;
+let cache = apicache.options({ statusCodes: { include: [200] } }).middleware;
 const port = process.env.PORT || 3000;
 
 app.use(cors());
@@ -75,7 +75,7 @@ app.get("/api/home", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
+        res.set("Cache-Control", "no-store").status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -110,7 +110,7 @@ app.get("/api/search/:query", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
+        res.set("Cache-Control", "no-store").status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -156,7 +156,7 @@ app.get("/api/anime/:endpoint", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
+        res.set("Cache-Control", "no-store").status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -197,7 +197,7 @@ app.get("/api/episode/:endpoint", cache("10 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
+        res.set("Cache-Control", "no-store").status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 

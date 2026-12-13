@@ -112,7 +112,7 @@
     async function fetchJson(url) {
       app.innerHTML = '<div class="status">Memuat...</div>';
       for (let i = 0; i < 2; i++) {
-        const res = await fetch(url);
+        const res = await fetch(url, { cache: "no-store" });
         if (res.ok) return res.json();
         if (res.status !== 500 || i === 1) throw new Error("Gagal mengambil data (" + res.status + ")");
       }
