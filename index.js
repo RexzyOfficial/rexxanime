@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
@@ -5,13 +6,14 @@ const cheerio = require("cheerio");
 const apicache = require("apicache");
 
 const app = express();
+app.use(express.static(path.join(__dirname, "public")));
 let cache = apicache.middleware;
 const port = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
 
-const BASE_URL = "https://otakudesu.best";
+const BASE_URL = "https://otakudesu.blog";
 
 // Home (Ongoing & Completed)
 app.get("/api/home", cache("5 minutes"), async (req, res) => {
@@ -22,7 +24,7 @@ app.get("/api/home", cache("5 minutes"), async (req, res) => {
         const ongoing = [];
         $(".venz").eq(0).find("ul > li").each((i, el) => {
             const title = $(el).find(".jdlflm").text();
-            const endpoint = $(el).find(".thumb > a").attr("href").replace(BASE_URL + "/anime/", "");
+            const endpoint = $(el).find(".thumb > a").attr("href").replace(/^https?:\/\/[^/]+\/anime\//, "").replace(/\/+$/, "");
             const thumb = $(el).find(".thumbz > img").attr("src");
             const episode = $(el).find(".epz").text().trim();
             const upload_on = $(el).find(".newnime").text().trim();
@@ -34,7 +36,7 @@ app.get("/api/home", cache("5 minutes"), async (req, res) => {
         const completed = [];
         $(".venz").eq(1).find("ul > li").each((i, el) => {
             const title = $(el).find(".jdlflm").text();
-            const endpoint = $(el).find(".thumb > a").attr("href").replace(BASE_URL + "/anime/", "");
+            const endpoint = $(el).find(".thumb > a").attr("href").replace(/^https?:\/\/[^/]+\/anime\//, "").replace(/\/+$/, "");
             const thumb = $(el).find(".thumbz > img").attr("src");
             const episode = $(el).find(".epz").text().trim();
             const upload_on = $(el).find(".newnime").text().trim();
@@ -65,7 +67,7 @@ app.get("/api/search/:query", cache("5 minutes"), async (req, res) => {
         const results = [];
         $(".chivsrc > li").each((i, el) => {
             const title = $(el).find("h2 > a").text();
-            const endpoint = $(el).find("h2 > a").attr("href").replace(BASE_URL + "/anime/", "");
+            const endpoint = $(el).find("h2 > a").attr("href").replace(/^https?:\/\/[^/]+\/anime\//, "").replace(/\/+$/, "");
             const thumb = $(el).find("img").attr("src");
             
             let genres = [];
@@ -114,7 +116,7 @@ app.get("/api/anime/:endpoint", cache("5 minutes"), async (req, res) => {
         const episode_list = [];
         $(".episodelist").eq(1).find("ul > li").each((i, el) => {
             const eps_title = $(el).find("a").text().trim();
-            const eps_endpoint = $(el).find("a").attr("href").replace(BASE_URL + "/episode/", "");
+            const eps_endpoint = $(el).find("a").attr("href").replace(/^https?:\/\/[^/]+\/episode\//, "").replace(/\/+$/, "");
             const date = $(el).find(".zeebr").text().trim();
             episode_list.push({ title: eps_title, endpoint: eps_endpoint, date });
         });

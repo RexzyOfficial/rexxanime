@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnimeKu</title>
+  <style>
+    :root { --bg: #0f1117; --card: #1a1d27; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --green: #22c55e; --border: #262a38; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 48px; }
+    header { position: sticky; top: 0; z-index: 10; background: rgba(15,17,23,0.95); backdrop-filter: blur(8px); padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .nav-row { display: flex; gap: 10px; align-items: center; max-width: 960px; margin: 0 auto; }
+    .logo { font-weight: 700; font-size: 1.1rem; color: var(--accent); cursor: pointer; white-space: nowrap; }
+    form.search { flex: 1; display: flex; gap: 6px; }
+    input { width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #2d3244; background: var(--card); color: var(--text); outline: none; }
+    button, .btn { padding: 8px 14px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    button.secondary, .btn.secondary { background: var(--border); color: var(--text); }
+    button.saved { background: #166534; color: #dcfce7; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    main { max-width: 960px; margin: 16px auto; padding: 0 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+    .tab { padding: 8px 14px; border-radius: 8px; background: var(--card); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 0.85rem; white-space: nowrap; border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+    .card { background: var(--card); border-radius: 10px; overflow: hidden; cursor: pointer; transition: transform 0.15s; border: 1px solid var(--border); }
+    .card:active { transform: scale(0.98); }
+    .card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; background: #1e2230; }
+    .card-body { padding: 10px; }
+    .card-title { font-size: 0.9rem; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+    .card-meta { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+    .detail-box { display: flex; flex-direction: column; gap: 16px; }
+    @media (min-width: 640px) { .detail-box { flex-direction: row; } }
+    .detail-box img { width: 180px; border-radius: 10px; align-self: center; }
+    .info-list { font-size: 0.85rem; color: var(--muted); line-height: 1.6; margin: 8px 0 12px; }
+    .synopsis { font-size: 0.9rem; line-height: 1.6; color: #cbd5e1; margin: 14px 0; }
+    .ep-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .ep-item { padding: 12px; background: var(--card); border-radius: 8px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 8px; }
+    .ep-item.watched { border-left: 3px solid var(--green); }
+    .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #14532d; color: #86efac; margin-left: 6px; }
+    .watch-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; margin: 12px 0; }
+    .watch-card .btn-play { padding: 12px 24px; font-size: 1rem; margin: 14px 0 6px; width: 100%; max-width: 320px; }
+    .ep-nav { display: flex; justify-content: space-between; gap: 10px; margin: 12px 0 18px; }
+    .ep-nav button { flex: 1; }
+    .dl-group { background: var(--card); padding: 12px; border-radius: 8px; margin-top: 10px; border: 1px solid var(--border); }
+    .dl-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .dl-links a { text-decoration: none; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background: var(--border); color: #93c5fd; }
+    .history-item { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; align-items: center; }
+    .history-item img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+    .status { text-align: center; padding: 40px 16px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-row">
+      <div class="logo" onclick="activeTab='ongoing';loadHome()">AnimeKu</div>
+      <form class="search" onsubmit="doSearch(event)">
+        <input id="q" type="text" placeholder="Cari anime..." required />
+        <button type="submit">Cari</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="app"><div class="status">Memuat data...</div></main>
+
+  <script>
+    const app = document.getElementById("app");
+    let homeData = null;
+    let activeTab = "ongoing";
+    let currentAnime = null;
+    let currentEpisodes = [];
+
+    const esc = (s = "") => String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const cleanSlug = (ep = "") => ep.replace(/^https?:\/\/[^/]+\/(anime|episode)\//, "").replace(/\/+$/, "");
+
+    const store = {
+      get: (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } },
+      set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
+    };
+
+    function isBookmarked(slug) {
+      return store.get("animeku_bookmarks", []).some(b => b.slug === slug);
+    }
+
+    function toggleBookmark() {
+      if (!currentAnime) return;
+      let list = store.get("animeku_bookmarks", []);
+      if (isBookmarked(currentAnime.slug)) {
+        list = list.filter(b => b.slug !== currentAnime.slug);
+      } else {
+        list.unshift(currentAnime);
+      }
+      store.set("animeku_bookmarks", list);
+      const btn = document.getElementById("bm-btn");
+      if (btn) {
+        const saved = isBookmarked(currentAnime.slug);
+        btn.className = saved ? "saved" : "secondary";
+        btn.textContent = saved ? "★ Tersimpan di Bookmark" : "☆ Simpan ke Bookmark";
+      }
+    }
+
+    function saveHistory(animeSlug, animeTitle, thumb, epSlug, epTitle) {
+      const watched = store.get("animeku_watched_eps", {});
+      watched[epSlug] = true;
+      store.set("animeku_watched_eps", watched);
+
+      let hist = store.get("animeku_history", []).filter(h => h.animeSlug !== animeSlug);
+      hist.unshift({ animeSlug, animeTitle, thumb, epSlug, epTitle, time: new Date().toLocaleDateString("id-ID") });
+      store.set("animeku_history", hist.slice(0, 40));
+    }
+
+    async function fetchJson(url) {
+      app.innerHTML = '<div class="status">Memuat...</div>';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Gagal mengambil data (" + res.status + ")");
+      return res.json();
+    }
+
+    async function loadHome() {
+      try {
+        if (!homeData) homeData = await fetchJson("/api/home");
+        renderHome();
+      } catch (e) {
+        app.innerHTML = `<div class="status">${esc(e.message)}</div>`;
+      }
+    }
+
+    function renderHome() {
+      const tabsHtml = `
+        <div class="tabs">
+          <div class="tab ${activeTab === "ongoing" ? "active" : ""}" onclick="activeTab='ongoing';renderHome()">Ongoing</div>
+          <div class="tab ${activeTab === "complete" ? "active" : ""}" onclick="activeTab='complete';renderHome()">Completed</div>
+          <div class="tab ${activeTab === "bookmark" ? "active" : ""}" onclick="activeTab='bookmark';renderHome()">Bookmark</div>
+          <div class="tab ${activeTab === "history" ? "active" : ""}" onclick="activeTab='history';renderHome()">Riwayat</div>
+        </div>
+      `;
+
+      if (activeTab === "bookmark") {
+        const bms = store.get("animeku_bookmarks", []);
+        app.innerHTML = tabsHtml + (bms.length
+          ? `<div class="grid">${bms.map(a => cardHtml({ title: a.title, endpoint: a.slug, thumb: a.thumb }, a.meta || "Tersimpan")).join("")}</div>`
+          : '<div class="status">Belum ada anime yang di-bookmark.</div>');
+        return;
+      }
+
+      if (activeTab === "history") {
+        const hist = store.get("animeku_history", []);
+        app.innerHTML = tabsHtml + (hist.length
+          ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button class="secondary" onclick="localStorage.removeItem('animeku_history');localStorage.removeItem('animeku_watched_eps');renderHome()">Hapus Riwayat</button></div>
+             <div class="ep-list">${hist.map(h => `
+               <div class="history-item" onclick="loadAnime('${esc(h.animeSlug)}')">
+                 <img src="${esc(h.thumb)}" alt="" />
+                 <div>
+                   <div style="font-weight:600;font-size:0.9rem;">${esc(h.animeTitle)}</div>
+                   <div style="font-size:0.8rem;color:#93c5fd;margin-top:4px;">Terakhir: ${esc(h.epTitle)}</div>
+                   <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${esc(h.time)}</div>
+                 </div>
+               </div>
+             `).join("")}</div>`
+          : '<div class="status">Belum ada riwayat tontonan.</div>');
+        return;
+      }
+
+      const list = activeTab === "ongoing" ? homeData.ongoing_anime : homeData.complete_anime;
+      app.innerHTML = tabsHtml + `<div class="grid">${list.map(a => cardHtml(a, a.episode + (a.day_updated ? " • " + a.day_updated : " • ★ " + a.score))).join("")}</div>`;
+    }
+
+    function cardHtml(a, meta) {
+      const slug = cleanSlug(a.endpoint);
+      return `
+        <div class="card" onclick="loadAnime('${esc(slug)}')">
+          <img src="${esc(a.thumb)}" loading="lazy" alt="${esc(a.title)}" />
+          <div class="card-body">
+            <div class="card-title">${esc(a.title)}</div>
+            <div class="card-meta">${esc(meta)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function doSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById("q").value.trim();
+      if (!q) return;
+      try {
+        const data = await fetchJson("/api/search/" + encodeURIComponent(q));
+        const list = data.search_results || [];
+        app.innerHTML = `
+          <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+            <h3>Hasil: "${esc(q)}"</h3>
+            <button class="secondary" onclick="renderHome()">Kembali</button>
+          </div>
+          ${list.length ? `<div class="grid">${list.map(a => cardHtml(a, (a.status || "") + (a.rating ? " • ★ " + a.rating : ""))).join("")}</div>` : '<div class="status">Tidak ditemukan.</div>'}
+        `;
+      } catch (err) {
+        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function loadAnime(slug) {
+      try {
+        const data = await fetchJson("/api/anime/" + encodeURIComponent(slug));
+        const d = data.anime_detail;
+        currentEpisodes = (d.episode_list || []).map(ep => ({ ...ep, slug: cleanSlug(ep.endpoint) }));
+        currentAnime = { slug, title: d.judul || d.title, thumb: d.thumb, meta: `${d.status || ""} • ★ ${d.skor || "-"}` };
+        const watched = store.get("animeku_watched_eps", {});
+        const saved = isBookmarked(slug);
+
+        app.innerHTML = `
+          <button class="secondary" onclick="loadHome()" style="margin-bottom:14px;">← Beranda</button>
+          <div class="detail-box">
+            <img src="${esc(d.thumb)}" alt="${esc(d.title)}" />
+            <div>
+              <h2>${esc(d.title)}</h2>
+              <div class="info-list">
+                <div>Skor: ${esc(d.skor || "-")} • Status: ${esc(d.status)} • Tipe: ${esc(d.tipe)}</div>
+                <div>Studio: ${esc(d.studio || "-")} • Durasi: ${esc(d.durasi || "-")}</div>
+                <div>Genre: ${esc(d.genre || "-")}</div>
+              </div>
+              <button id="bm-btn" class="${saved ? "saved" : "secondary"}" onclick="toggleBookmark()">
+                ${saved ? "★ Tersimpan di Bookmark" : "☆ Simpan ke Bookmark"}
+              </button>
+            </div>
+          </div>
+          <p class="synopsis">${esc(d.synopsis || "Tidak ada sinopsis.")}</p>
+          <h3>Daftar Episode</h3>
+          <div class="ep-list">
+            ${currentEpisodes.map(ep => `
+              <div class="ep-item ${watched[ep.slug] ? "watched" : ""}" onclick="loadEpisode('${esc(ep.slug)}', '${esc(slug)}')">
+                <span>${esc(ep.title)}${watched[ep.slug] ? '<span class="badge">✓ Ditonton</span>' : ""}</span>
+                <span style="font-size:0.75rem;color:var(--muted);white-space:nowrap;">${esc(ep.date)}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        window.scrollTo(0, 0);
+      } catch (err) {
+        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function loadEpisode(epSlug, animeSlug) {
+      try {
+        const data = await fetchJson("/api/episode/" + encodeURIComponent(epSlug));
+        const ep = data.episode_detail;
+
+        if (currentAnime && currentAnime.slug === animeSlug) {
+          saveHistory(animeSlug, currentAnime.title, currentAnime.thumb, epSlug, ep.title);
+        }
+
+        const idx = currentEpisodes.findIndex(e => e.slug === epSlug);
+        const prevEp = idx >= 0 && idx + 1 < currentEpisodes.length ? currentEpisodes[idx + 1] : null;
+        const nextEp = idx > 0 ? currentEpisodes[idx - 1] : null;
+
+        app.innerHTML = `
+          <button class="secondary" onclick="loadAnime('${esc(animeSlug)}')" style="margin-bottom:14px;">← Daftar Episode</button>
+          <h3>${esc(ep.title)}</h3>
+          <div class="watch-card">
+            <div style="font-size:0.9rem;color:var(--muted);">Player video dibuka di tab baru agar bebas dari blokir iframe & bisa diputar layar penuh.</div>
+            <a class="btn btn-play" href="${esc(ep.stream_link)}" target="_blank" rel="noopener">▶ Tonton Sekarang</a>
+          </div>
+          <div class="ep-nav">
+            <button class="secondary" ${prevEp ? `onclick="loadEpisode('${esc(prevEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>← Ep Sebelumnya</button>
+            <button class="secondary" ${nextEp ? `onclick="loadEpisode('${esc(nextEp.slug)}', '${esc(animeSlug)}')"` : "disabled"}>Ep Berikutnya →</button>
+          </div>
+          <h4>Link Download</h4>
+          ${(ep.downloads || []).map(dl => `
+            <div class="dl-group">
+              <strong>${esc(dl.quality)}</strong> <span style="color:var(--muted);font-size:0.8rem;">(${esc(dl.size)})</span>
+              <div class="dl-links">
+                ${(dl.links || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.server)}</a>`).join("")}
+              </div>
+            </div>
+          `).join("")}
+        `;
+        window.scrollTo(0, 0);
+      } catch (err) {
+        app.innerHTML = `<div class="status">${esc(err.message)}</div>`;
+      }
+    }
+
+    loadHome();
+  </script>
+</body>
+</html>
