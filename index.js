@@ -19,6 +19,13 @@ const MEM_MAX = 400;
 const SERVERLESS = Boolean(process.env.VERCEL);
 const R_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
 const R_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+const REDIS_URL = process.env.REDIS_URL || "";
+let redisTcp = null;
+if (REDIS_URL) {
+  const Redis = require("ioredis");
+  redisTcp = new Redis(REDIS_URL, { maxRetriesPerRequest: 1, connectTimeout: 2000 });
+  redisTcp.on("error", (err) => log("redis-tcp", err));
+}
 const SLUG_RE = /^[A-Za-z0-9_-]{1,200}$/;
 
 /* ================= error & log ================= */
@@ -138,7 +145,9 @@ async function redis(cmd) {
   }
 }
 async function rGet(key) {
-  const raw = await redis(["GET", RKEY + key]);
+  const raw = redisTcp
+    ? await redisTcp.get(RKEY + key).catch((e) => { log("redis-tcp", e); return null; })
+    : await redis(["GET", RKEY + key]);
   if (!raw) return null;
   try {
     const p = JSON.parse(raw);
@@ -150,6 +159,10 @@ async function rGet(key) {
 async function rSet(key, e) {
   const raw = JSON.stringify(e);
   if (raw.length > 900000) return;
+  if (redisTcp) {
+    await redisTcp.set(RKEY + key, raw, "EX", Math.floor(HARD_MS / 1000)).catch((err) => log("redis-tcp", err));
+    return;
+  }
   await redis(["SET", RKEY + key, raw, "EX", Math.floor(HARD_MS / 1000)]);
 }
 
@@ -414,7 +427,7 @@ app.get("/api/health", (req, res) => {
   res.set("Cache-Control", "no-store").json({
     status: true,
     scraper: Boolean(SCRAPER_KEY),
-    persistent_cache: Boolean(R_URL && R_TOKEN),
+    persistent_cache: Boolean((R_URL && R_TOKEN) || REDIS_URL),
     serverless: SERVERLESS,
   });
 });
