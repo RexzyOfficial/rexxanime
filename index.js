@@ -2,6 +2,7 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
+axios.defaults.headers.common["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const cheerio = require("cheerio");
 const apicache = require("apicache");
 
@@ -53,7 +54,7 @@ app.get("/api/home", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" });
+        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -88,7 +89,7 @@ app.get("/api/search/:query", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" });
+        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -134,7 +135,7 @@ app.get("/api/anime/:endpoint", cache("5 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" });
+        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
@@ -175,7 +176,7 @@ app.get("/api/episode/:endpoint", cache("10 minutes"), async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" });
+        res.status(500).json({ status: false, message: "Terjadi kesalahan pada server" , error: error.message});
     }
 });
 
