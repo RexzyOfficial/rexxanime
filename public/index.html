@@ -11,6 +11,7 @@
 :root{--bg:#0e0d0c;--s1:#171514;--s2:#211e1c;--line:#2f2a27;--tx:#f3eee7;--mu:#a39a90;--tx2:#d4ccc2;--ac:#ff5a3c;--ac2:#ff8466;--on-ac:#1a0c08;--shade:#000;--ok:#8fbf7a;--wr:#e9b44c;--serif:"Iowan Old Style","Palatino Linotype",Palatino,ui-serif,Georgia,serif;--r:12px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-tap-highlight-color:transparent;scroll-padding-top:76px;scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+html:has(header :focus){scroll-padding-top:0}
 body{background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 a{color:inherit;text-decoration:none}
 img{display:block;max-width:100%}
@@ -161,8 +162,17 @@ function openModal(t,p,b){$('#mt').textContent=t;$('#mp').innerHTML=p;mfn=b;$('#
 const closeM=()=>$('#md').classList.remove('open');
 const setNav=k=>document.querySelectorAll('.dock a').forEach(a=>{const on=a.dataset.k===k;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
 
-async function api(url){
-  if(cache.has(url))return cache.get(url);
+const pending=new Map();
+function api(url){
+  if(cache.has(url))return Promise.resolve(cache.get(url));
+  if(!pending.has(url))pending.set(url,load(url).finally(()=>pending.delete(url)));
+  return pending.get(url);
+}
+const saveData=()=>Boolean(navigator.connection&&navigator.connection.saveData);
+const pre=url=>{if(!cache.has(url)&&!pending.has(url)&&!saveData())api(url).catch(()=>{})};
+const preAnime=s=>s&&pre('/api/anime/'+encodeURIComponent(s));
+const preEp=s=>s&&pre('/api/episode/'+encodeURIComponent(s));
+async function load(url){
   let err;
   for(let i=0;i<2;i++){
     const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
@@ -249,6 +259,7 @@ async function pAnime(slug,live){
   <div class="lbl">${a.eps.length} Episode</div>
   ${a.eps.length>8?'<div class="tools"><input id="eq" type="search" placeholder="Cari episode, mis. 12" aria-label="Cari episode" autocomplete="off"><button class="btn" data-act="sort">Terbaru</button></div>':''}
   <div class="list" id="eps">${epsHtml()}</div>`;
+  preEp(hs?hs.epSlug:first&&first.slug);preEp(a.eps[0]&&a.eps[0].slug);
 }
 async function pEpisode(es,as,live){
   setNav('');app.innerHTML=skelD();
@@ -268,6 +279,7 @@ async function pEpisode(es,as,live){
   </div>
   <div class="epnav">${nb(pv,I(P.back,16)+' Sebelumnya')}${nb(nx,'Berikutnya '+I(P.next,16))}</div>
   <div class="lbl">Download</div>${dls||empty('Link download belum tersedia','Cek lagi nanti.')}`;
+  preEp(nx&&nx.slug);
 }
 
 /* ---------- aksi ---------- */
@@ -311,6 +323,15 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='eq'){epq=e.target.value.toLowerCase().trim();$('#eps').innerHTML=epsHtml()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+/* mulai ambil data begitu link disentuh/di-hover, jadi pas diklik datanya sering sudah siap */
+const intent=e=>{
+  const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;
+  const p=new URLSearchParams(a.getAttribute('href').slice(1));
+  if(p.has('episode')){preEp(p.get('episode'));preAnime(p.get('anime'))}
+  else if(p.has('anime'))preAnime(p.get('anime'));
+};
+['pointerover','pointerdown','focusin'].forEach(t=>document.addEventListener(t,intent,{passive:true}));
+$('#q').addEventListener('input',e=>{clearTimeout(e.target._t);const q=e.target.value.trim();if(q.length>=3)e.target._t=setTimeout(()=>pre('/api/search/'+encodeURIComponent(q)),700)});
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.opacity=0},true);
 $('#sf').addEventListener('submit',e=>{e.preventDefault();const q=$('#q').value.trim();if(q){location.hash='search='+encodeURIComponent(q);$('#q').blur()}});
 
