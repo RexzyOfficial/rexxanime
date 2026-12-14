@@ -5,6 +5,7 @@ const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
 const cheerio = require("cheerio");
+const { waitUntil } = require("@vercel/functions");
 
 /* ================= konfigurasi ================= */
 const PORT = process.env.PORT || 3000;
@@ -125,7 +126,7 @@ async function fetchHtml(url) {
 /* ================= cache: memori + Upstash (opsional) ================= */
 const mem = new Map();
 const inflight = new Map();
-const RKEY = "otk:v1:";
+const RKEY = "otk:v2:";
 
 const memSet = (k, e) => {
   mem.delete(k);
@@ -165,6 +166,17 @@ async function rSet(key, e) {
   }
   await redis(["SET", RKEY + key, raw, "EX", Math.floor(HARD_MS / 1000)]);
 }
+// kunci antar-instance serverless supaya satu key cuma di-scrape satu instance dalam satu waktu
+async function rLock(key, sec = 30) {
+  const k = `${RKEY}lock:${key}`;
+  if (redisTcp) {
+    const r = await redisTcp.set(k, "1", "EX", sec, "NX").catch((e) => { log("redis-tcp", e); return "OK"; });
+    return r === "OK";
+  }
+  if (!R_URL || !R_TOKEN) return true;
+  const r = await redis(["SET", k, "1", "EX", sec, "NX"]);
+  return r === "OK" || r === null;
+}
 
 // satu scrape per key; request kembar menunggu hasil yang sama
 function refresh(key, fetcher) {
@@ -191,9 +203,14 @@ async function cached(key, fetcher) {
   }
   if (e && Date.now() - e.t > HARD_MS) e = null;
   if (isFresh(e)) return { e, state: "HIT" };
-  // di server biasa: sajikan data lama sambil refresh di belakang
-  if (e && !SERVERLESS) {
-    refresh(key, fetcher).catch((err) => log("refresh", err));
+  // sajikan data lama langsung; refresh jalan di belakang (waitUntil menjaga fungsi serverless tetap hidup)
+  if (e) {
+    if (!inflight.has(key)) {
+      const bg = rLock(key)
+        .then((ok) => ok && refresh(key, fetcher))
+        .catch((err) => log("refresh", err));
+      waitUntil(bg);
+    }
     return { e, state: "STALE" };
   }
   try {
@@ -247,13 +264,15 @@ function parseHome(html) {
       const title = $el.find(".jdlflm").text().trim();
       const endpoint = lastSeg($el.find(".thumb > a").attr("href"));
       if (!title || !endpoint) return; // satu item rusak tidak menjatuhkan semuanya
+      const extra = $el.find(".epztipe").text().trim();
       out.push({
         title,
         endpoint,
         thumb: imgSrc($el.find(".thumbz > img")),
         episode: $el.find(".epz").text().trim(),
         upload_on: $el.find(".newnime").text().trim(),
-        [extraKey]: $el.find(".epztipe").text().trim(),
+        [extraKey]: extra,
+        rating: extraKey === "score" ? extra : "", // halaman depan tidak menampilkan skor untuk anime ongoing
       });
     });
     return out;
@@ -332,7 +351,7 @@ function parseAnime(html) {
   return {
     status: true,
     message: "Berhasil mengambil detail anime",
-    anime_detail: { ...info, title, thumb: imgSrc($(".fotoanime > img")), synopsis, episode_list },
+    anime_detail: { ...info, rating: info.skor || "", title, thumb: imgSrc($(".fotoanime > img")), synopsis, episode_list },
   };
 }
 
