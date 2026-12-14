@@ -125,7 +125,7 @@ async function fetchHtml(url) {
 /* ================= cache: memori + Upstash (opsional) ================= */
 const mem = new Map();
 const inflight = new Map();
-const RKEY = "otk:v1:";
+const RKEY = "otk:v2:";
 
 const memSet = (k, e) => {
   mem.delete(k);
@@ -247,13 +247,15 @@ function parseHome(html) {
       const title = $el.find(".jdlflm").text().trim();
       const endpoint = lastSeg($el.find(".thumb > a").attr("href"));
       if (!title || !endpoint) return; // satu item rusak tidak menjatuhkan semuanya
+      const extra = $el.find(".epztipe").text().trim();
       out.push({
         title,
         endpoint,
         thumb: imgSrc($el.find(".thumbz > img")),
         episode: $el.find(".epz").text().trim(),
         upload_on: $el.find(".newnime").text().trim(),
-        [extraKey]: $el.find(".epztipe").text().trim(),
+        [extraKey]: extra,
+        rating: extraKey === "score" ? extra : "", // halaman depan tidak menampilkan skor untuk anime ongoing
       });
     });
     return out;
@@ -332,7 +334,7 @@ function parseAnime(html) {
   return {
     status: true,
     message: "Berhasil mengambil detail anime",
-    anime_detail: { ...info, title, thumb: imgSrc($(".fotoanime > img")), synopsis, episode_list },
+    anime_detail: { ...info, rating: info.skor || "", title, thumb: imgSrc($(".fotoanime > img")), synopsis, episode_list },
   };
 }
 

@@ -47,11 +47,12 @@ Pastikan Anda sudah menginstal [Node.js](https://nodejs.org/).
       "thumb": "https://otakudesu.best/wp-content/uploads/20...jpg",
       "episode": "Episode 1081",
       "upload_on": "Minggu",
-      "day_updated": "Minggu"
+      "day_updated": "Minggu",
+      "rating": ""
     }
   ],
   "complete_anime": [
-    // Struktur serupa dengan 'ongoing', menggunakan field 'score'
+    // Struktur serupa dengan 'ongoing', menggunakan field 'score' dan 'rating' (nilainya sama)
   ]
 }
 ```
@@ -93,6 +94,7 @@ Pastikan Anda sudah menginstal [Node.js](https://nodejs.org/).
     "synopsis": "Naruto anak dari ...",
     "judul_jepang": "ＢＯＲＵＴＯ―ボルト―　―ＮＡＲＵＴＯ　ＮＥＸＴ　ＧＥＮＥＲＡＴＩＯＮＳ―",
     "skor": "6.15",
+    "rating": "6.15",
     "episode_list": [
       {
         "title": "Boruto Episode 293 Sub Indo",
